@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:15
+    container_name: social_db
+    restart: always
+
+    environment:
+      POSTGRES_USER: social_user
+      POSTGRES_PASSWORD: social_password
+      POSTGRES_DB: social_db
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U social_user -d social_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: social_user@test.com
+      PGADMIN_DEFAULT_PASSWORD: user123
+    ports:
+      - "5050:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    container_name: social_api
+    build: .
+    restart: always
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    environment:
+      DATABASE_URL: postgresql+asyncpg://social_user:social_password@db:5432/social_db
+      SECRET_KEY: ${SECRET_KEY}
+      EMAIL_USER: omarbachtiar62@gmail.com
+      EMAIL_PASSWORD: jayuhxgfagwblung
+      EMAIL_SERVER: smtp.gmail.com
+      EMAIL_PORT: 587
+      RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY}
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - ./app:/app
+
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+
+volumes:
+  postgres_data:
